@@ -19,6 +19,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: mkdir -p public && python3 asvz_ics.py -o public/asvz.ics
+        env:
+          # optional: Repo → Settings → Secrets and variables → Actions → Variables → ASVZ_FACILITIES
+          ASVZ_FACILITIES: ${{ vars.ASVZ_FACILITIES }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

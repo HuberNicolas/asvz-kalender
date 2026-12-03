@@ -1,3 +1,21 @@
+# --- Geheimnisse (aktuell keine nötig, aber sicher ist sicher) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Erzeugte Dateien ---
 asvz.ics
 public/
+
+# --- Python / System ---
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

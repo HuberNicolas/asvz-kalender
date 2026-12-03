@@ -21,6 +21,14 @@ python3 asvz_ics.py --list 14 --free   # 14 Tage, nur Termine mit freien Plätze
 
 Der Feed wird 2× täglich neu erzeugt. Die „Plätze frei“-Angabe in den Terminen ist eine Momentaufnahme.
 
+## Konfiguration & Geheimnisse
+- Es braucht **keine Zugangsdaten**. Der Feed nutzt nur öffentliche ASVZ-Daten, und der Workflow braucht keine Secrets.
+- `.env.example` ist eine Vorlage für optionale Einstellungen (`cp .env.example .env`). `.env` ist in `.gitignore`.
+- Für den automatischen Feed die Anlagen lieber als **Repo-Variable** setzen statt im Code:
+  Settings → Secrets and variables → Actions → Variables → `ASVZ_FACILITIES` = `Polyterrasse,Irchel`
+- Hinweis: Die Feed-URL auf GitHub Pages ist öffentlich. Jeder mit dem Link sieht, welche Angebote du filterst,
+  aber nichts über dich persönlich.
+
 ## Anpassen
 Alles steht oben in `asvz_ics.py` unter `--- Einstellungen ---`:
 - `FACILITIES = ["Irchel", "Hönggerberg"]` – nur deine Sport Center (gegen Kalender-Flut)

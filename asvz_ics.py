@@ -44,6 +44,8 @@ KONDI_ONLY_EVENING = True      # Kondi nur ab 17:00 oder am Wochenende
 # Nur bestimmte Anlagen (Teilstring, z.B. ["Polyterrasse", "Irchel"]); leer = alle.
 # Gilt nicht für Specials/Kurse/Wandern/Schwimmbäder.
 FACILITIES = []
+# … oder ohne Code-Änderung per Umgebungsvariable / .env / GitHub-Variable:
+#   ASVZ_FACILITIES=Polyterrasse,Irchel
 # Kurse/Lager & Events aller Sportarten: aufnehmen, wenn Titel/Sportart eines davon enthält
 SPECIAL_KEYWORDS = ["triathlon", "surf", "lauf", "running", "velo", "rad", "gravel", "bike",
                     "schwimm", "open water", "wander", "calisthenics", "unihockey", "kraft"]
@@ -272,7 +274,29 @@ def print_list(events, days, only_free):
               f"{(e.get('title') or '')[:38]:38}  {str(loc)[:24]:24} {places}")
 
 
+def load_dotenv(path):
+    """Minimaler .env-Leser (KEY=VALUE); überschreibt keine gesetzten Variablen."""
+    import os
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k, v = k.strip().removeprefix("export ").strip(), v.strip().strip("\"'")
+            if v and k not in os.environ:
+                os.environ[k] = v
+
+
 def main():
+    import os
+    global FACILITIES
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+    env_fac = os.environ.get("ASVZ_FACILITIES", "").strip()
+    if env_fac:
+        FACILITIES = [x.strip() for x in env_fac.split(",") if x.strip()]
     ap = argparse.ArgumentParser()
     ap.add_argument("-o", "--out", default="asvz.ics")
     ap.add_argument("--list", type=int, metavar="TAGE", nargs="?", const=7,
