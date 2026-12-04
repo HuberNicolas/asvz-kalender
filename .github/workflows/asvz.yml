@@ -1,9 +1,9 @@
-name: ASVZ-Kalender aktualisieren
+name: Update ASVZ calendar
 
 on:
   schedule:
-    - cron: "17 4,12 * * *"   # 2x täglich (UTC)
-  workflow_dispatch:           # manuell starten über "Run workflow"
+    - cron: "17 4,12 * * *"   # twice a day (UTC)
+  workflow_dispatch:           # start by hand with "Run workflow"
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
           python-version: "3.12"
       - run: mkdir -p public && python3 asvz_ics.py -o public/asvz.ics
         env:
-          # optional: Repo → Settings → Secrets and variables → Actions → Variables → ASVZ_FACILITIES
+          # optional: repository → Settings → Secrets and variables → Actions → Variables → ASVZ_FACILITIES
           ASVZ_FACILITIES: ${{ vars.ASVZ_FACILITIES }}
       - uses: actions/upload-pages-artifact@v3
         with:

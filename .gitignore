@@ -1,11 +1,11 @@
-# --- Geheimnisse (aktuell keine nötig, aber sicher ist sicher) ---
+# --- Secrets (none needed at the moment, but better safe than sorry) ---
 .env
 .env.*
 !.env.example
 *.pem
 *.key
 
-# --- Erzeugte Dateien ---
+# --- Generated files ---
 asvz.ics
 public/
 

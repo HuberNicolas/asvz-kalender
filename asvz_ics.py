@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""ASVZ-Angebote -> iCal-Feed (.ics) für den eigenen Kalender.
+"""ASVZ classes -> iCalendar feed (.ics) for your own calendar.
 
-Nur Lesen, keine Anmeldung. Nutzt den (inoffiziellen) JSON-Endpoint der ASVZ-Website.
-Aufruf:  python3 asvz_ics.py  [-o asvz.ics]
-Benötigt nur die Python-Standardbibliothek (>= 3.9).
+Read-only, no login. Uses the (unofficial) JSON endpoint of the ASVZ website.
+Usage:  python3 asvz_ics.py  [-o asvz.ics]
+Needs only the Python standard library (>= 3.9).
 """
 import argparse
 import json
@@ -19,40 +19,41 @@ API = "https://asvz.ch/asvz_api/event_search"
 TZ = ZoneInfo("Europe/Zurich")
 PAGE = 100
 
-# Sportart-IDs (tid) aus der API
+# Sport IDs (tid) from the API
 SPECIALS, TRIATHLON, RUNNING, SWIM = 80587, 45737, 45702, 45705
-CALISTHENICS, UNIHOCKEY, WANDERN = 80586, 45742, 45745
-FITNESSBERATUNG, SPORTBERATUNG, TESTANGEBOT = 45676, 45718, 45733
+CALISTHENICS, UNIHOCKEY, HIKING = 80586, 45742, 45745
+FITNESS_ADVICE, SPORTS_ADVICE, TESTS = 45676, 45718, 45733
 YOGA, MEDITATION = 45750, 45682
-KONDI, LES_MILLS_CORE, CYCLING, FPT = 45675, 198342, 45645, 45656
-KURSE_LAGER, WEITERE_EVENTS = 30, 31   # general_type
+KONDI, LES_MILLS_CORE, CYCLING, FUNCTIONAL_TRAINING = 45675, 198342, 45645, 45656
+COURSES_CAMPS, OTHER_EVENTS = 30, 31   # general_type
 
-# --- Einstellungen ---------------------------------------------------------
-# Yoga/Meditation: reguläre Lektionen (Hunderte!) standardmässig aus,
-# Kurse/Specials davon kommen trotzdem rein.
+# --- Settings ----------------------------------------------------------------
+# Yoga/meditation: regular classes (hundreds!) are off by default,
+# their courses and specials are always in.
 YOGA_REGULAR = False
-MEDITATION_GUIDED = False      # geführte 45-min-Meditation Mo–Fr 12:10 CAB
-# Fitnessberatung (in Membership inbegriffen): nur Slots mit freiem Platz
-BERATUNG_ONLY_FREE = True
-# Testangebote (BIA, Leistungstests): oft kostenpflichtig -> aus
-TESTANGEBOT = False
+MEDITATION_GUIDED = False      # guided 45-minute meditation Mon–Fri 12:10 CAB
+# Fitness advice (included in the membership): only slots with a free place
+ADVICE_ONLY_FREE = True
+# Tests (BIA, performance tests): often with a fee -> off
+TEST_OFFERS = False
 SKIP_CANCELLED = True
-# Group Fitness
-CYCLING_CLASS = False          # Indoor-Velo (658 Lektionen!) – auf True, wenn du im Winter Velo willst
+# Group fitness
+CYCLING_CLASS = False          # indoor cycling (658 classes!) – set to True if you want to cycle in winter
 FPT = False                    # Functional Performance Training
-KONDI_ONLY_EVENING = True      # Kondi nur ab 17:00 oder am Wochenende
-# Nur bestimmte Anlagen (Teilstring, z.B. ["Polyterrasse", "Irchel"]); leer = alle.
-# Gilt nicht für Specials/Kurse/Wandern/Schwimmbäder.
+KONDI_ONLY_EVENING = True      # Kondi only from 17:00 or on weekends
+# Only these sports centres (substring, e.g. ["Polyterrasse", "Irchel"]); empty = all.
+# Does not apply to specials, courses, hiking and pools.
 FACILITIES = []
-# … oder ohne Code-Änderung per Umgebungsvariable / .env / GitHub-Variable:
+# … or without changing the code, as an environment variable / .env / GitHub variable:
 #   ASVZ_FACILITIES=Polyterrasse,Irchel
-# Kurse/Lager & Events aller Sportarten: aufnehmen, wenn Titel/Sportart eines davon enthält
+# Courses, camps and events of all sports: include them if the title or sport contains one of these
+# (German, because the ASVZ titles are German)
 SPECIAL_KEYWORDS = ["triathlon", "surf", "lauf", "running", "velo", "rad", "gravel", "bike",
                     "schwimm", "open water", "wander", "calisthenics", "unihockey", "kraft"]
 
 
 def is_special(e):
-    """Alles, was keine normale Wochenlektion ist (Kurs, Camp, Event, Turnier, Special)."""
+    """Everything that is not a regular weekly class (course, camp, event, tournament, special)."""
     t = (e.get("event_type_name") or "").lower()
     title = (e.get("title") or "").lower()
     return t not in ("", "lektion") or "special" in title or "schnupper" in title
@@ -84,35 +85,35 @@ def keyword_special(e):
     return any(re.search(rf"\b{re.escape(k)}", text) for k in SPECIAL_KEYWORDS)
 
 
-# Regeln: (facet, id) -> Funktion e -> True (aufnehmen) / False
+# Rules: (facet, id) -> function e -> True (include) / False
 SPORT_RULES = {
     SPECIALS: lambda e: True,
     TRIATHLON: lambda e: True,
-    WANDERN: lambda e: True,
+    HIKING: lambda e: True,
     CALISTHENICS: lambda e: True,
-    # Laufen mit Triathlon-Fokus: Intervalle, Bahn, Longjog + Specials
+    # Running with a triathlon focus: intervals, track, long runs + specials
     RUNNING: lambda e: is_special(e) or tlike(e, "intervall", "bahn", "longjog", "tempo", "triathlon"),
-    # Schwimmen: Triathlon-/Leistungsgruppe, Crawl + Kurse/Specials
+    # Swimming: triathlon and performance groups, crawl + courses/specials
     SWIM: lambda e: is_special(e) or tlike(e, "triathlon", "leistung", "crawl", "kraul"),
-    # Unihockey: nur Specials + Grossfeld am Mittwoch um ~18 Uhr
+    # Unihockey: only specials + large field on Wednesday at about 18:00
     UNIHOCKEY: lambda e: is_special(e) or (
         tlike(e, "grossfeld") and local_start(e).weekday() == 2 and 17 <= local_start(e).hour <= 19
     ),
-    FITNESSBERATUNG: lambda e: (not BERATUNG_ONLY_FREE) or int(e.get("places_free") or 0) > 0,
-    SPORTBERATUNG: lambda e: (not BERATUNG_ONLY_FREE) or int(e.get("places_free") or 0) > 0,
-    TESTANGEBOT: lambda e: TESTANGEBOT,
+    FITNESS_ADVICE: lambda e: (not ADVICE_ONLY_FREE) or int(e.get("places_free") or 0) > 0,
+    SPORTS_ADVICE: lambda e: (not ADVICE_ONLY_FREE) or int(e.get("places_free") or 0) > 0,
+    TESTS: lambda e: TEST_OFFERS,
     YOGA: lambda e: YOGA_REGULAR or is_special(e),
     MEDITATION: lambda e: is_special(e) or (MEDITATION_GUIDED and not tlike(e, "freies")),
     KONDI: lambda e: is_special(e) or (at_facility(e) and (not KONDI_ONLY_EVENING or evening_or_weekend(e))),
     LES_MILLS_CORE: lambda e: is_special(e) or at_facility(e),
     CYCLING: lambda e: is_special(e) or (CYCLING_CLASS and at_facility(e)),
-    FPT: lambda e: is_special(e) or (FPT and at_facility(e)),
+    FUNCTIONAL_TRAINING: lambda e: is_special(e) or (FPT and at_facility(e)),
 }
 SPORT_RULES[CALISTHENICS] = lambda e: is_special(e) or at_facility(e)
 
 RULES = {("sport", k): v for k, v in SPORT_RULES.items()}
-RULES[("general_type", KURSE_LAGER)] = keyword_special
-RULES[("general_type", WEITERE_EVENTS)] = keyword_special
+RULES[("general_type", COURSES_CAMPS)] = keyword_special
+RULES[("general_type", OTHER_EVENTS)] = keyword_special
 # ---------------------------------------------------------------------------
 
 
@@ -149,7 +150,7 @@ def fetch_facet(facet, tid):
         offset += PAGE
         if offset >= total or len(res) < PAGE:
             break
-        time.sleep(0.5)  # freundlich zum Server
+        time.sleep(0.5)  # be gentle with the server
     return out
 
 
@@ -189,20 +190,20 @@ def to_vevent(e, stamp):
     title = e.get("title") or sport
     summary = title if sport.lower() in title.lower() else f"{sport}: {title}"
     if e.get("cancelled"):
-        summary = "ABGESAGT – " + summary
+        summary = "CANCELLED – " + summary
     loc = e.get("facility_name") or e.get("location") or ""
     if isinstance(loc, list):
         loc = ", ".join(loc)
     free, mx = e.get("places_free"), e.get("places_max")
     desc = []
     if e.get("niveau_name"):
-        desc.append(f"Niveau: {e['niveau_name']}")
+        desc.append(f"Level: {e['niveau_name']}")
     if instructor(e):
-        desc.append(f"Leitung: {instructor(e)}")
+        desc.append(f"Instructor: {instructor(e)}")
     if mx:
-        desc.append(f"Plätze frei: {free}/{mx} (Stand {datetime.now(TZ):%d.%m. %H:%M})")
+        desc.append(f"Free places: {free}/{mx} (as of {datetime.now(TZ):%d.%m. %H:%M})")
     if e.get("event_type_name"):
-        desc.append(f"Typ: {e['event_type_name']}")
+        desc.append(f"Type: {e['event_type_name']}")
     url = e.get("url") or ""
     if url:
         desc.append(url)
@@ -227,7 +228,7 @@ def to_vevent(e, stamp):
 
 def build(events):
     stamp = ics_dt(datetime.now(timezone.utc))
-    out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//asvz-ics//DE",
+    out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//asvz-ics//EN",
            "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:ASVZ",
            "X-WR-TIMEZONE:Europe/Zurich", "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
            "X-PUBLISHED-TTL:PT6H"]
@@ -251,7 +252,7 @@ def select(raw_by_sport):
     return list(picked.values())
 
 
-WD = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
 def print_list(events, days, only_free):
@@ -275,7 +276,7 @@ def print_list(events, days, only_free):
 
 
 def load_dotenv(path):
-    """Minimaler .env-Leser (KEY=VALUE); überschreibt keine gesetzten Variablen."""
+    """Minimal .env reader (KEY=VALUE); does not override variables that are already set."""
     import os
     if not os.path.exists(path):
         return
@@ -299,10 +300,10 @@ def main():
         FACILITIES = [x.strip() for x in env_fac.split(",") if x.strip()]
     ap = argparse.ArgumentParser()
     ap.add_argument("-o", "--out", default="asvz.ics")
-    ap.add_argument("--list", type=int, metavar="TAGE", nargs="?", const=7,
-                    help="Zusätzlich die nächsten TAGE (Standard 7) als Liste im Terminal zeigen")
-    ap.add_argument("--free", action="store_true", help="In der Liste nur Termine mit freien Plätzen")
-    ap.add_argument("--from-json", help='Testmodus: Rohdaten aus JSON {"sport:45742": [events], ...}')
+    ap.add_argument("--list", type=int, metavar="DAYS", nargs="?", const=7,
+                    help="Also print the next DAYS days (default 7) as a list in the terminal")
+    ap.add_argument("--free", action="store_true", help="In the list, show only classes with free places")
+    ap.add_argument("--from-json", help='Test mode: raw data from JSON {"sport:45742": [events], ...}')
     args = ap.parse_args()
 
     if args.from_json:
@@ -313,7 +314,7 @@ def main():
         raw = {}
         for key in RULES:
             raw[key] = fetch_facet(*key)
-            print(f"{key[0]} {key[1]}: {len(raw[key])} Events geladen", file=sys.stderr)
+            print(f"{key[0]} {key[1]}: {len(raw[key])} events loaded", file=sys.stderr)
 
     events = select(raw)
     with open(args.out, "w", encoding="utf-8", newline="") as f:
@@ -323,7 +324,7 @@ def main():
     counts = {}
     for e in events:
         counts[e.get("sport_name")] = counts.get(e.get("sport_name"), 0) + 1
-    print(f"{len(events)} Termine -> {args.out}", file=sys.stderr)
+    print(f"{len(events)} events -> {args.out}", file=sys.stderr)
     for k, v in sorted(counts.items(), key=lambda x: -x[1]):
         print(f"  {k}: {v}", file=sys.stderr)
 

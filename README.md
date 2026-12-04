@@ -8,6 +8,7 @@
 ![iCalendar](https://img.shields.io/badge/iCalendar-ICS-0A66C2)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2×_daily-2088FF?logo=githubactions&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/Dependencies-none-brightgreen)
+![License](https://img.shields.io/badge/License-MIT-yellow)
 
 [Quick start](#quick-start) · [Usage](#usage) · [Calendar subscription](#calendar-subscription) · [Configuration](#configuration)
 
@@ -28,7 +29,7 @@ publishes it on GitHub Pages, so you can subscribe to it on your phone.
 - 📦 **No dependencies**: only the Python standard library
 
 > [!NOTE]
-> Written in December 2026 for my own calendar. The script output and the settings comments are in German.
+> Written in December 2026 for my own calendar.
 
 ## Quick start
 
@@ -84,7 +85,7 @@ To run your own feed with your own filters:
 
 1. Fork the repository or copy the files, including the `.github` folder, into a **public** repository.
 2. Settings → Pages → Source: **GitHub Actions**.
-3. Actions → "ASVZ-Kalender aktualisieren" → **Run workflow**.
+3. Actions → "Update ASVZ calendar" → **Run workflow**.
 4. The feed is now at `https://<your-username>.github.io/<repository>/asvz.ics`.
 5. iPhone: Settings → Calendar → Accounts → Add Account → Other → **Add Subscribed Calendar** → paste the URL.
 
@@ -92,7 +93,7 @@ The number of free places in each event is a snapshot from the last run.
 
 ## Configuration
 
-The settings are at the top of [`asvz_ics.py`](asvz_ics.py), under `--- Einstellungen ---`:
+The settings are at the top of [`asvz_ics.py`](asvz_ics.py), under `--- Settings ---`:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -100,10 +101,10 @@ The settings are at the top of [`asvz_ics.py`](asvz_ics.py), under `--- Einstell
 | `CYCLING_CLASS`, `FPT` | `False` | Indoor cycling and Functional Performance Training |
 | `YOGA_REGULAR`, `MEDITATION_GUIDED` | `False` | Regular yoga classes and the guided meditation; yoga courses and specials are always in |
 | `KONDI_ONLY_EVENING` | `True` | Kondi only from 17:00 or on weekends |
-| `BERATUNG_ONLY_FREE` | `True` | Fitness consultations only with a free slot |
-| `TESTANGEBOT` | `False` | Tests such as BIA, often with a fee |
+| `ADVICE_ONLY_FREE` | `True` | Fitness advice only with a free slot |
+| `TEST_OFFERS` | `False` | Tests such as BIA, often with a fee |
 | `SKIP_CANCELLED` | `True` | Leave out cancelled classes |
-| `SPECIAL_KEYWORDS` | running, cycling, swimming, … | Courses, camps and events of any sport go in if their title or sport contains one of these words |
+| `SPECIAL_KEYWORDS` | `lauf`, `velo`, `schwimm`, … | Courses, camps and events of any sport go in if their title or sport contains one of these words; German, because the ASVZ titles are German |
 | `SPORT_RULES` | – | Which classes of each sport go in |
 
 To filter sports centres without changing the code, set `ASVZ_FACILITIES`, for example
@@ -122,7 +123,7 @@ the link sees which classes you filter, but nothing about you.
 
 ## License
 
-Not chosen yet.
+The code is licensed under the [MIT License](LICENSE).
 
 ## Author
 
